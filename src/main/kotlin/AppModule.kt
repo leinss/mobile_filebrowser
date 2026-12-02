@@ -7,6 +7,7 @@ import data.remote.adb.Adb
 import data.remote.adb.AdbDevicePoller
 import data.remote.adb.KadbAdb
 import data.remote.adb.AdbImpl
+import data.remote.adb.PhoneThumbnailClient
 import data.remote.adb.AdbShellSessionFactory
 import data.remote.adb.Terminal
 import data.repository.BookmarkRepository
@@ -26,11 +27,12 @@ val adbModule = module {
         KadbAdb(AdbImpl(get(named("adbPath")), get()), File(System.getProperty("user.home"), ".adbfilemanager/kadb"))
     }
     single { AdbDevicePoller(get()) }
+    single { PhoneThumbnailClient(get()) }
     single { AdbShellSessionFactory(get()) }
     single { BookmarkRepository() }
 }
 
 val viewModelModule = module {
     viewModel { MainViewModel(get(), get()) }
-    viewModel { FileManagerViewModel(get(), get()) }
+    viewModel { FileManagerViewModel(get(), get(), get()) }
 }

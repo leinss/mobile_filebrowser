@@ -22,4 +22,10 @@ interface Adb {
     suspend fun startWirelessDiscovery() = Unit
     fun discoveredConnectEndpoints(): List<WirelessEndpoint> = emptyList()
 
+    /**
+     * Starts a long-running `adb shell -T` command and returns it with stdin and stdout open,
+     * binary-safe (no PTY). Stderr is discarded. Null when this backend cannot do it.
+     */
+    fun openShellProcess(adbDevice: AdbDevice, vararg args: String): Process? = null
+
 }

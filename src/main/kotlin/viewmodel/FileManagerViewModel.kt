@@ -44,6 +44,9 @@ import model.FileTransferProgress
 import model.FileTransferState
 import model.FileUtils
 import model.RemoteAccessMode
+import model.thumbnailKindFor
+import data.remote.adb.PhoneThumbnailClient
+import view.components.isImageFile
 import model.RemoteFileTransfer
 import model.SortType
 import model.StringsManager
@@ -81,7 +84,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 class FileManagerViewModel(
     private val adbDevicePoller: AdbDevicePoller,
-    private val bookmarkRepository: BookmarkRepository
+    private val bookmarkRepository: BookmarkRepository,
+    private val phoneThumbnails: PhoneThumbnailClient
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(FileManagerState())
@@ -2032,13 +2036,39 @@ class FileManagerViewModel(
         }
     }
 
+    /**
+     * A local file with a thumbnail of [file]. Asks the phone to build a small JPEG first; when
+     * that cannot run (root or run-as listing, Kadb device, helper failure), pulls the whole
+     * image as before, up to [THUMBNAIL_MAX_BYTES].
+     */
     suspend fun fetchThumbnailFile(file: FileItem): File? {
         val device = transferDevice() ?: return null
-        if (file.isDir || file.sizeBytes > THUMBNAIL_MAX_BYTES) return null
+        if (file.isDir) return null
+        val kind = thumbnailKindFor(file.fileName) ?: return null
+        val stateSnap = _state.value
         val cacheDir = utils.ThumbnailCacheManager.defaultCacheDir()
+        val identity = "${device.deviceId}_${directoryPath}_${file.fileName}_${file.sizeBytes}_${file.modifiedEpochSeconds}"
+        val fullPath = if (directoryPath.isEmpty()) file.fileName else "$directoryPath/${file.fileName}"
+
+        val phoneThumb = File(cacheDir, "${"${identity}_t$PHONE_THUMBNAIL_PX".hashCode().toUInt().toString(16)}.jpg")
+        if (phoneThumb.isFile && phoneThumb.length() > 0L) return phoneThumb
+        if (stateSnap.accessMode == RemoteAccessMode.STANDARD) {
+            val bytes = phoneThumbnails.thumbnail(device, "/" + fullPath.trimStart('/'), kind, PHONE_THUMBNAIL_PX)
+            if (bytes != null) {
+                return withContext(Dispatchers.IO) {
+                    cacheDir.mkdirs()
+                    val staging = Files.createTempFile(cacheDir.toPath(), "thumb-", ".jpg")
+                    Files.write(staging, bytes)
+                    Files.move(staging, phoneThumb.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                    utils.ThumbnailCacheManager.pruneIfNeeded(cacheDir)
+                    phoneThumb
+                }
+            }
+        }
+
+        if (!isImageFile(file.fileName) || file.sizeBytes > THUMBNAIL_MAX_BYTES) return null
         val ext = file.fileName.substringAfterLast('.', "img").lowercase().ifBlank { "img" }
-        val key = "${device.deviceId}_${directoryPath}_${file.fileName}_${file.sizeBytes}_${file.modifiedEpochSeconds}"
-            .hashCode().toUInt().toString(16)
+        val key = identity.hashCode().toUInt().toString(16)
         val cached = File(cacheDir, "$key.$ext")
         if (cached.isFile && cached.length() > 0L) return cached
 
@@ -2046,8 +2076,6 @@ class FileManagerViewModel(
             cacheDir.mkdirs()
             val staging = Files.createTempFile(cacheDir.toPath(), "thumb-", ".$ext").toFile()
             try {
-                val stateSnap = _state.value
-                val fullPath = if (directoryPath.isEmpty()) file.fileName else "$directoryPath/${file.fileName}"
                 adbDevicePoller.pull(fullPath, staging.absolutePath, stateSnap.accessMode, stateSnap.runAsPackage)
                 if (staging.isFile && staging.length() > 0L) {
                     Files.move(
@@ -2349,6 +2377,8 @@ class FileManagerViewModel(
         private const val LARGE_EDITOR_THRESHOLD_BYTES = 2L * 1024L * 1024L
         private const val TRUNCATED_PREVIEW_BYTES = 512 * 1024
         private const val THUMBNAIL_MAX_BYTES = 8L * 1024L * 1024L
+        /** Longest edge of thumbnails built on the phone; a grid tile is 78 dp tall. */
+        private const val PHONE_THUMBNAIL_PX = 256
         private const val HEX_PREVIEW_MAX_BYTES = 64 * 1024
     }
 }

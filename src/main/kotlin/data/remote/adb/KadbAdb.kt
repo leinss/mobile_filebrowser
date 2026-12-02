@@ -171,6 +171,10 @@ class KadbAdb(
         }
     }
 
+    /** Kadb devices have no `adb shell -T` process; callers fall back to their slower path. */
+    override fun openShellProcess(adbDevice: AdbDevice, vararg args: String): Process? =
+        if (endpoint(adbDevice.deviceId) == null) cli.openShellProcess(adbDevice, *args) else null
+
     override suspend fun shellQuiet(adbDevice: AdbDevice, vararg args: String, throwOnError: Boolean): List<String> =
         if (endpoint(adbDevice.deviceId) == null) cli.shellQuiet(adbDevice, *args, throwOnError = throwOnError)
         else shell(adbDevice, *args, throwOnError = throwOnError)
