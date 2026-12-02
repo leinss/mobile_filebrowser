@@ -69,6 +69,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import model.FileItem
+import model.ThumbnailKind
+import model.thumbnailKindFor
+import androidx.compose.ui.graphics.Color
 import model.StringsManager
 import org.jetbrains.skia.Image as SkiaImage
 import utils.ArchiveUtils
@@ -621,13 +624,14 @@ fun FileGridTile(
 ) {
     var showContextMenu by remember { mutableStateOf(false) }
     val isImage = !file.isDir && isImageFile(file.fileName)
+    val thumbnailKind = if (file.isDir) null else thumbnailKindFor(file.fileName)
     val thumbnailBitmap by produceState<ImageBitmap?>(
         initialValue = null,
         key1 = directoryKey,
         key2 = file.fileName,
         key3 = file.sizeBytes
     ) {
-        value = if (isImage) {
+        value = if (thumbnailKind != null) {
             val resolved = fetchThumbnail()
             if (resolved != null && resolved.isFile) {
                 withContext(Dispatchers.IO) {
@@ -677,10 +681,27 @@ fun FileGridTile(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
+                        if (thumbnailKind == ThumbnailKind.VIDEO) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Regular.Play,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                     } else {
                         val tileIcon = when {
                             file.isDir -> Icons.Regular.Folder
-                            isImage -> Icons.Regular.ImageIcon
+                            isImage || thumbnailKind == ThumbnailKind.IMAGE -> Icons.Regular.ImageIcon
+                            thumbnailKind == ThumbnailKind.VIDEO -> Icons.Regular.Video
+                            thumbnailKind == ThumbnailKind.PDF -> Icons.Regular.DocumentPdf
                             SqliteReader.isSqliteFile(file.fileName) -> Icons.Regular.Storage
                             else -> Icons.Regular.Document
                         }

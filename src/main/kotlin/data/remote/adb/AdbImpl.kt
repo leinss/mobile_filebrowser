@@ -115,6 +115,11 @@ class AdbImpl(
         return terminal.runSafe(commandArgs, throwOnError)
     }
 
+    override fun openShellProcess(adbDevice: AdbDevice, vararg args: String): Process =
+        ProcessBuilder(listOf(executablePath, "-s", adbDevice.deviceId, "shell", "-T") + args)
+            .redirectError(ProcessBuilder.Redirect.DISCARD)
+            .start()
+
     override suspend fun shellQuiet(adbDevice: AdbDevice, vararg args: String, throwOnError: Boolean): List<String> =
         terminal.runSafe(listOf(executablePath, "-s", adbDevice.deviceId, "shell") + args,
             throwOnError, logOutput = false)
