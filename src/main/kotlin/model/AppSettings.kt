@@ -41,11 +41,12 @@ object AppSettings {
 
     var adbMode: AdbMode
         get() {
-            val name = runCatching { preferences.get(KEY_ADB_MODE, AdbMode.BUNDLED.name) }.getOrDefault(AdbMode.BUNDLED.name)
+            val name = runCatching { preferences.get(KEY_ADB_MODE, null) }.getOrNull()
+                ?: return defaultAdbMode()
             return try {
                 AdbMode.valueOf(name)
             } catch (_: Exception) {
-                AdbMode.BUNDLED
+                defaultAdbMode()
             }
         }
         set(value) {
@@ -167,8 +168,42 @@ object AppSettings {
                 val custom = customAdbPath.trim()
                 if (custom.isNotEmpty() && File(custom).exists()) custom else bundledPath
             }
-            AdbMode.SYSTEM -> if (hostOs.isWindows) "adb.exe" else "adb"
+            AdbMode.SYSTEM -> systemAdbPath()
         }
+    }
+
+    /**
+     * Uses an adb that is already installed when there is one, so this app and the adb
+     * command line talk to the same adb server version instead of restarting each other's.
+     */
+    fun defaultAdbMode(): AdbMode = if (findSystemAdb() != null) AdbMode.SYSTEM else AdbMode.BUNDLED
+
+    fun systemAdbPath(): String = findSystemAdb() ?: if (hostOs.isWindows) "adb.exe" else "adb"
+
+    /**
+     * Finds an adb outside the app bundle. An app started from Finder or the Dock inherits
+     * only /usr/bin:/bin:/usr/sbin:/sbin as PATH, so the Homebrew and Android SDK locations
+     * are checked by name as well.
+     */
+    internal fun findSystemAdb(
+        pathEnv: String? = System.getenv("PATH"),
+        androidHome: String? = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT"),
+        userHome: String = System.getProperty("user.home"),
+        isWindows: Boolean = hostOs.isWindows,
+        isExecutable: (File) -> Boolean = { it.isFile && it.canExecute() }
+    ): String? {
+        val name = if (isWindows) "adb.exe" else "adb"
+        val dirs = buildList {
+            pathEnv?.split(File.pathSeparatorChar)?.filter { it.isNotBlank() }?.let { addAll(it) }
+            androidHome?.takeIf { it.isNotBlank() }?.let { add(File(it, "platform-tools").path) }
+            if (!isWindows) {
+                add("/opt/homebrew/bin")
+                add("/usr/local/bin")
+                add(File(userHome, "Library/Android/sdk/platform-tools").path)
+                add(File(userHome, "Android/Sdk/platform-tools").path)
+            }
+        }
+        return dirs.asSequence().map { File(it, name) }.firstOrNull(isExecutable)?.path
     }
 
     suspend fun testAdbVersion(executablePath: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
@@ -190,7 +225,7 @@ object AppSettings {
 
     fun resetToDefaults() {
         useKadbWireless = false
-        adbMode = AdbMode.BUNDLED
+        adbMode = defaultAdbMode()
         customAdbPath = ""
         defaultExportDir = File(System.getProperty("user.home"), "Downloads").absolutePath
         showHiddenFiles = true

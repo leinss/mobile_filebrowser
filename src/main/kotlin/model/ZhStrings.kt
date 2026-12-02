@@ -335,9 +335,9 @@ class ZhStrings : Strings {
     override val settingsScrcpyRedownload = "重新下载 scrcpy（强制检查）"
     override val settingsResetDefaults = "恢复默认"
     override val settingsSave = "保存设置"
-    override val adbModeBundled = "内置 ADB (推荐)"
+    override val adbModeBundled = "内置 ADB"
     override val adbModeCustom = "自定义 ADB 路径"
-    override val adbModeSystem = "系统 PATH 环境变量"
+    override val adbModeSystem = "已安装的 ADB (PATH、Homebrew、Android SDK)"
 
     override val appManagerTitle = "应用管理"
     override val appManagerSearch = "搜索应用名称或包名"
