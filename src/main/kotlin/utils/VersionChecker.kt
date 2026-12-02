@@ -13,7 +13,7 @@ import okhttp3.Request
  */
 object VersionChecker {
     private const val GITHUB_API_URL =
-        "https://api.github.com/repos/wkbin/AdbFileManager/releases/latest"
+        "https://api.github.com/repos/leinss/mobile_filebrowser/releases/latest"
     private val json = Json { ignoreUnknownKeys = true }
 
     // 配置文件

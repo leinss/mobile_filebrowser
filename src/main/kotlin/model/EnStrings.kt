@@ -335,9 +335,9 @@ class EnStrings : Strings {
     override val settingsScrcpyRedownload = "Re-download scrcpy (force check)"
     override val settingsResetDefaults = "Reset defaults"
     override val settingsSave = "Save"
-    override val adbModeBundled = "Bundled ADB (Recommended)"
+    override val adbModeBundled = "Bundled ADB"
     override val adbModeCustom = "Custom ADB Path"
-    override val adbModeSystem = "System PATH"
+    override val adbModeSystem = "Installed ADB (PATH, Homebrew, Android SDK)"
 
     override val appManagerTitle = "App Manager"
     override val appManagerSearch = "Search app name or package"

@@ -99,7 +99,8 @@ compose.desktop {
             // 自定义打包输出配置
             macOS {
                 // macOS 特定配置
-                packageName = "AdbFileManager-mac"
+                packageName = "MobileFileBrowser"
+                bundleID = "xyz.leinss.mobilefilebrowser"
                 iconFile.set(project.file("packaging/icons/app_logo.icns"))
                 // 不设置 dmgPackageVersion，避免重复添加版本号
             }

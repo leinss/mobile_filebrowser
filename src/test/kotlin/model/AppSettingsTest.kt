@@ -1,7 +1,9 @@
 package model
 
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AppSettingsTest {
@@ -19,7 +21,56 @@ class AppSettingsTest {
         AppSettings.adbMode = AdbMode.SYSTEM
         val bundledPath = "C:\\path\\to\\bundled\\adb.exe"
         val effective = AppSettings.getEffectiveAdbPath(bundledPath)
-        assertTrue(effective == "adb.exe" || effective == "adb")
+        assertEquals(AppSettings.systemAdbPath(), effective)
+        assertTrue(File(effective).name == "adb.exe" || File(effective).name == "adb")
+    }
+
+    @Test
+    fun `findSystemAdb finds Homebrew adb when PATH is the bare launchd PATH`() {
+        val found = AppSettings.findSystemAdb(
+            pathEnv = listOf("/usr/bin", "/bin", "/usr/sbin", "/sbin").joinToString(File.pathSeparator),
+            androidHome = null,
+            userHome = "/Users/someone",
+            isWindows = false,
+            isExecutable = { it.path == "/opt/homebrew/bin/adb" }
+        )
+        assertEquals("/opt/homebrew/bin/adb", found)
+    }
+
+    @Test
+    fun `findSystemAdb prefers PATH over the fixed locations`() {
+        val found = AppSettings.findSystemAdb(
+            pathEnv = "/custom/tools",
+            androidHome = "/sdk",
+            userHome = "/Users/someone",
+            isWindows = false,
+            isExecutable = { it.path == "/custom/tools/adb" || it.path == "/opt/homebrew/bin/adb" }
+        )
+        assertEquals("/custom/tools/adb", found)
+    }
+
+    @Test
+    fun `findSystemAdb checks ANDROID_HOME platform-tools`() {
+        val found = AppSettings.findSystemAdb(
+            pathEnv = null,
+            androidHome = "/sdk",
+            userHome = "/Users/someone",
+            isWindows = false,
+            isExecutable = { it.path == File("/sdk/platform-tools", "adb").path }
+        )
+        assertEquals(File("/sdk/platform-tools", "adb").path, found)
+    }
+
+    @Test
+    fun `findSystemAdb returns null when no adb exists`() {
+        val found = AppSettings.findSystemAdb(
+            pathEnv = "/usr/bin",
+            androidHome = null,
+            userHome = "/Users/someone",
+            isWindows = false,
+            isExecutable = { false }
+        )
+        assertNull(found)
     }
 
     @Test
@@ -30,7 +81,7 @@ class AppSettingsTest {
 
         AppSettings.resetToDefaults()
 
-        assertEquals(AdbMode.BUNDLED, AppSettings.adbMode)
+        assertEquals(AppSettings.defaultAdbMode(), AppSettings.adbMode)
         assertEquals("", AppSettings.customAdbPath)
         assertTrue(AppSettings.showHiddenFiles)
         assertEquals(SortType.TYPE_ASC, AppSettings.defaultSortType)

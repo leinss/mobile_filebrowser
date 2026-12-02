@@ -80,7 +80,7 @@ fun SettingsDialog(
         when (adbMode) {
             AdbMode.BUNDLED -> bundledAdbPath
             AdbMode.CUSTOM -> customPath.trim().ifEmpty { bundledAdbPath }
-            AdbMode.SYSTEM -> if (org.jetbrains.skiko.hostOs.isWindows) "adb.exe" else "adb"
+            AdbMode.SYSTEM -> model.AppSettings.systemAdbPath()
         }
     }
 
